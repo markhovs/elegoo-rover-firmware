@@ -1,0 +1,53 @@
+[project]
+name = "rover"
+version = "0.1.0"
+description = "Command-line helper for building, testing and flashing the rover"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.15.*"
+dependencies = [
+    "esptool==5.7.0",
+    "platformio==6.2.0",
+    "pyserial==3.5",
+    "ziglang==0.17.1",
+]
+
+[project.scripts]
+rover = "rover.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "types-pyserial==3.5.0.20261227",
+]
+
+[build-system]
+requires = ["uv_build==0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = "==0.14.0"
+
+[tool.uv.build-backend]
+module-root = "tools"
+
+[tool.mypy]
+strict = true
+files = ["tools"]
+
+[tool.pytest]
+testpaths = ["tools/tests"]
+strict = true
+
+[tool.ruff]
+line-length = 100
+src = ["tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PTH", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/tests/*" = ["S101"] # pytest is built on assert

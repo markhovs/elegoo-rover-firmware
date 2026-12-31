@@ -1,0 +1,11 @@
+{
+  "name": "link",
+  "version": "0.1.0",
+  "description": "Message logic shared by the Uno and the camera board",
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "flags": ["-Wall", "-Wextra", "-Wconversion", "-Wno-sign-conversion", "-Werror"]
+  }
+}
