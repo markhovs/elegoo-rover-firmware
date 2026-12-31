@@ -1,7 +1,6 @@
 # Private or local
 CLAUDE.local.md
 .claude/settings.local.json
-.superpowers/
 *.bin
 /snapshots/
 
