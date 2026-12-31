@@ -1,0 +1,11 @@
+{
+  "name": "core",
+  "version": "0.1.0",
+  "description": "Safety rules and sensor logic, independent of the hardware",
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "flags": ["-Wall", "-Wextra", "-Wconversion", "-Wno-sign-conversion", "-Werror"]
+  }
+}
