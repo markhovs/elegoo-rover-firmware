@@ -13,3 +13,6 @@ Custom software for the ELEGOO Smart Robot Car Kit V4.0 (Arduino Uno + ESP32-S3 
 - [Going back to the factory software](docs/restore.md)
 
 This is an independent hobby project, not affiliated with ELEGOO. It contains no ELEGOO code.
+
+## License
+[MIT](LICENSE)
