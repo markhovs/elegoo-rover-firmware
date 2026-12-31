@@ -7,7 +7,7 @@ Milestone 0 is done: tools, checks, a proof program on each board, and a trial r
 
 ## Commands
 - `uv run rover check`: everything that needs no hardware. Run it before each commit; GitHub runs the same.
-- `uv run rover build`, `flash uno|camera`, `status uno|camera`, `snapshot`. `--json` goes right after `rover`.
+- `uv run rover build`, `flash uno|camera`, `status uno|camera`, `snapshot`, `sensors`, `stop`. `drive` moves the car and needs `--allow-movement`. `--json` goes right after `rover`.
 - One firmware test: `uv run pio test -d firmware/shared -f test_line`.
 - Pictures in `snapshots/` show the home. Never commit them.
 - Python stays on 3.14 until `windows-curses` supports 3.15.
@@ -15,6 +15,7 @@ Milestone 0 is done: tools, checks, a proof program on each board, and a trial r
 ## Safety rules
 - Ask Mark before running anything that can move the car. Wheels raised for first tests.
 - Modes only request movement; the safety layer on the Uno decides. Never bypass it.
+- No drop protection yet: only drive on the floor, away from stairs and tables.
 - Before flashing: battery off, factory backup present, and the right board on the right port.
 
 ## Hardware work

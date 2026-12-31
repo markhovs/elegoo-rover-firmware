@@ -21,7 +21,7 @@ AI modes, room mapping, patrol, wireless updates, a phone app, or new hardware b
 - the setup needs manual clicking in an IDE.
 
 ## Decided by Mark
-- Mode system; every mode avoids obstacles, bumps and falls by default.
+- Mode system; every mode avoids obstacles and bumps by default. Falls come later.
 - Basics first, then person following, with detection running on the PC.
 - Modern, functional, no bloat, and easy for Claude to use.
 
@@ -48,7 +48,6 @@ A mode only *requests* a movement. The safety layer decides what reaches the mot
 | No fresh command in Drive for 300 ms | Stop |
 | Obstacle ahead | Slow down with distance, then stop. Turning away is allowed |
 | Distance sensor giving nonsense | Report a fault. Avoid and Follow refuse to run; other modes crawl |
-| No floor under the line sensor | Stop, back off briefly, stay stopped until a new command |
 | Bump, tilt or lifted | Stop |
 | Reversing | Slow and short, because the car is blind behind |
 | Battery low | Warn, then refuse to drive |
@@ -58,7 +57,8 @@ A mode only *requests* a movement. The safety layer decides what reaches the mot
 - **Line mode:** black tape can look like a drop, so it uses its own rule: all three sensors dark for longer than a tape crossing means stop.
 - "No echo" and "very close" are separate results. ELEGOO's code treats both as 0 cm.
 - Distances, speeds and times are starting values, to be tuned on the car.
-- Fall protection isn't trusted until it passes a test on a low, padded edge.
+- **No drop protection yet** (Mark, 2026-12-31): the car stays on the floor, away from stairs and tables. Planned for later: stop when no floor is seen, back off briefly, and trust it only after a test on a low, padded edge.
+- Lifting is noticed by the gyro only. A slow, level lift can go unnoticed.
 
 ### Link between the boards
 Short messages with a checksum and sequence number; damaged ones are dropped. The message format is defined once and shared by both boards. The final speed is chosen by an error test on the real hardware.
@@ -120,5 +120,4 @@ ELEGOO's files and the backups stay out. Restore steps and checksums go in.
 ## Risks
 - PlatformIO with ESP-IDF 6.1.1 and this camera is untested by us: checked first, fallback C.
 - The Uno has 2 KB RAM and 32 KB storage: sizes are checked on every build.
-- Edge detection may be too late or too jumpy: tested early, speed limited to match.
 
