@@ -1,0 +1,10 @@
+# ESP32-S3-WROOM-1 N8R8: 8 MB flash, 8 MB octal PSRAM
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+# Start anyway without PSRAM, so the status line can report the fault.
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+
+# Text and pictures go over the board's own USB port.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

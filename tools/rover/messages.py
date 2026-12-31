@@ -4,7 +4,7 @@ from binascii import crc_hqx
 
 
 def crc16(data: bytes) -> int:
-    """CRC-16/CCITT-FALSE, the same as link::crc16."""
+    """CRC-16/CCITT-FALSE, the same as rover::crc16."""
     return crc_hqx(data, 0xFFFF)
 
 
