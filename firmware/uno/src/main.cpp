@@ -11,7 +11,7 @@ void printStatus(uint32_t now) {
   char line[64];
   snprintf_P(line, sizeof line, PSTR("rover-uno version=0.1.0 uptime_ms=%lu"),
              static_cast<unsigned long>(now));
-  if (link::sealLine(line, sizeof line)) Serial.println(line);
+  if (rover::sealLine(line, sizeof line)) Serial.println(line);
 }
 
 }  // namespace

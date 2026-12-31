@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-namespace link {
+namespace rover {
 
 // Characters that sealLine adds: '*', four hex digits and the final zero.
 constexpr size_t kSealSize = 6;
@@ -11,4 +11,4 @@ constexpr size_t kSealSize = 6;
 // Returns false and leaves the text unchanged if it does not fit in `capacity`.
 bool sealLine(char *text, size_t capacity);
 
-}  // namespace link
+}  // namespace rover

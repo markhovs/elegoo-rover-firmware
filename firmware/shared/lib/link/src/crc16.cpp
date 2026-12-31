@@ -1,6 +1,6 @@
 #include "crc16.h"
 
-namespace link {
+namespace rover {
 
 uint16_t crc16(const uint8_t *data, size_t length) {
   uint16_t crc = 0xFFFF;
@@ -15,4 +15,4 @@ uint16_t crc16(const uint8_t *data, size_t length) {
   return crc;
 }
 
-}  // namespace link
+}  // namespace rover

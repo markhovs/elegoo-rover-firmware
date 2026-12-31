@@ -4,7 +4,7 @@
 
 #include "crc16.h"
 
-namespace link {
+namespace rover {
 
 bool sealLine(char *text, size_t capacity) {
   const size_t length = strlen(text);
@@ -18,4 +18,4 @@ bool sealLine(char *text, size_t capacity) {
   return true;
 }
 
-}  // namespace link
+}  // namespace rover
