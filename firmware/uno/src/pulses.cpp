@@ -19,6 +19,7 @@ constexpr uint8_t kMaxHighRounds = 4;
 rover::NecDecoder decoder;
 rover::DistanceFilter filter;
 rover::Distance latest = {rover::DistanceState::Fault, 0};
+uint16_t rawEcho = 0;
 
 volatile uint8_t remoteKeyCode;
 volatile bool remotePending;
@@ -93,10 +94,13 @@ rover::Distance distance(uint32_t now) {
   }
   const bool answered = rose && fell;
   highRounds = 0;
-  latest = filter.update(answered, us > 0xFFFF ? 0xFFFF : static_cast<uint16_t>(us));
+  rawEcho = !answered ? 0 : us > 0xFFFF ? 0xFFFF : static_cast<uint16_t>(us);
+  latest = filter.update(answered, rawEcho);
   trigger();
   return latest;
 }
+
+uint16_t rawEchoUs() { return rawEcho; }
 
 bool remoteKey(uint8_t &key) {
   bool pending;

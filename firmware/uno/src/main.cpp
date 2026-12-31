@@ -4,6 +4,7 @@
 #include <battery.h>
 #include <command.h>
 #include <flash_text.h>
+#include <lift.h>
 #include <line.h>
 #include <motion.h>
 #include <safety.h>
@@ -29,10 +30,13 @@ constexpr int16_t kTurnSpeed = 130;
 rover::Safety safety;
 rover::BatteryWatch batteryWatch;
 rover::MotionWatch motionWatch;
+rover::LiftWatch liftWatch;
 // Until each sensor has been read, assume the worst.
 rover::Readings readings = {
-    {rover::DistanceState::Fault, 0}, rover::Motion::Fault, rover::Battery::Low};
+    {rover::DistanceState::Fault, 0}, rover::Motion::Fault, rover::Battery::Low, false};
+uint16_t floorLeft, floorMiddle, floorRight;
 gyro::Sample acceleration;
+uint8_t lastKey = 0;
 
 // True every `interval` ms.
 bool isDue(uint32_t &last, uint16_t interval, uint32_t now) {
@@ -42,12 +46,18 @@ bool isDue(uint32_t &last, uint16_t interval, uint32_t now) {
 }
 
 void readSensors(uint32_t now) {
-  static uint32_t motionAt, batteryAt;
+  static uint32_t motionAt, floorAt, batteryAt;
   readings.distance = pulses::distance(now);
   if (isDue(motionAt, 10, now)) {
     readings.motion = gyro::read(now, acceleration)
                           ? motionWatch.update(acceleration.x, acceleration.y, acceleration.z)
                           : rover::Motion::Fault;
+  }
+  if (isDue(floorAt, 20, now)) {
+    floorLeft = static_cast<uint16_t>(analogRead(kPinFloorLeft));
+    floorMiddle = static_cast<uint16_t>(analogRead(kPinFloorMiddle));
+    floorRight = static_cast<uint16_t>(analogRead(kPinFloorRight));
+    readings.lifted = liftWatch.update(floorLeft, floorMiddle, floorRight);
   }
   if (isDue(batteryAt, 100, now)) {
     readings.battery = batteryWatch.update(static_cast<uint16_t>(analogRead(kPinBattery)));
@@ -57,6 +67,7 @@ void readSensors(uint32_t now) {
 void readRemote(uint32_t now) {
   uint8_t key;
   if (!pulses::remoteKey(key)) return;
+  lastKey = key;
   switch (key) {
     case kKeyForward: safety.request(kDriveSpeed, kDriveSpeed, now); break;
     case kKeyBack: safety.request(-kDriveSpeed, -kDriveSpeed, now); break;
@@ -112,7 +123,6 @@ const char *text(rover::Motion motion) {
     case rover::Motion::Steady: return ROVER_TEXT("steady");
     case rover::Motion::Bump: return ROVER_TEXT("bump");
     case rover::Motion::Tilt: return ROVER_TEXT("tilt");
-    case rover::Motion::Lift: return ROVER_TEXT("lift");
     default: return ROVER_TEXT("fault");
   }
 }
@@ -135,7 +145,7 @@ const char *text(rover::Reason reason) {
 
 // Sends a line piece by piece, only as fast as the port can take it.
 void report(const rover::Decision &decision, uint32_t now) {
-  static char buffer[160];
+  static char buffer[208];  // the longest sensor line needs 202
   static const char *next = buffer;
   static uint32_t reportedAt;
   static uint8_t round = 0;
@@ -159,14 +169,17 @@ void report(const rover::Decision &decision, uint32_t now) {
     } else {
       line.addText(ROVER_TEXT("distance"), text(readings.distance.state));
     }
+    line.add(ROVER_TEXT("echo_us"), pulses::rawEchoUs());
     line.addText(ROVER_TEXT("motion"), text(readings.motion));
     line.add(ROVER_TEXT("x"), acceleration.x);
     line.add(ROVER_TEXT("y"), acceleration.y);
     line.add(ROVER_TEXT("z"), acceleration.z);
+    line.add(ROVER_TEXT("knock"), motionWatch.takeKnock());
     line.add(ROVER_TEXT("battery_mv"), batteryWatch.millivolts());
-    line.add(ROVER_TEXT("floor_l"), analogRead(kPinFloorLeft));
-    line.add(ROVER_TEXT("floor_m"), analogRead(kPinFloorMiddle));
-    line.add(ROVER_TEXT("floor_r"), analogRead(kPinFloorRight));
+    line.add(ROVER_TEXT("floor_l"), floorLeft);
+    line.add(ROVER_TEXT("floor_m"), floorMiddle);
+    line.add(ROVER_TEXT("floor_r"), floorRight);
+    line.add(ROVER_TEXT("key"), lastKey);
   }
   if (!line.seal()) buffer[0] = '\0';
   if (buffer[0] != '\0') strcat_P(buffer, PSTR("\n"));

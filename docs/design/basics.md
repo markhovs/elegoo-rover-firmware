@@ -58,7 +58,7 @@ A mode only *requests* a movement. The safety layer decides what reaches the mot
 - "No echo" and "very close" are separate results. ELEGOO's code treats both as 0 cm.
 - Distances, speeds and times are starting values, to be tuned on the car.
 - **No drop protection yet** (Mark, 2026-12-31): the car stays on the floor, away from stairs and tables. Planned for later: stop when no floor is seen, back off briefly, and trust it only after a test on a low, padded edge.
-- Lifting is noticed by the gyro only. A slow, level lift can go unnoticed.
+- Lifting is noticed by the floor sensors: about 40 over a light floor, nearly 1000 in the air (measured 2026-12-31). The gyro can't tell a lift from normal movement.
 
 ### Link between the boards
 Short messages with a checksum and sequence number; damaged ones are dropped. The message format is defined once and shared by both boards. The final speed is chosen by an error test on the real hardware.
