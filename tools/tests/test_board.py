@@ -4,14 +4,11 @@ from binascii import crc_hqx
 import pytest
 import serial
 
-from rover.board import open_port, read_snapshot, read_status
+from rover.board import drive, open_port, read_sensors, read_snapshot, read_status, stop
 from rover.errors import RoverError
+from rover.messages import seal
 
 JPEG = b"\xff\xd8" + bytes(range(256)) * 4 + b"\xff\xd9"
-
-
-def seal(text: str) -> bytes:
-    return f"{text}*{crc_hqx(text.encode(), 0xFFFF):04X}\n".encode()
 
 
 class FakePort:
@@ -20,6 +17,7 @@ class FakePort:
     def __init__(self, stored: bytes = b"", replies: dict[bytes, bytes] | None = None) -> None:
         self.incoming = io.BytesIO(stored)
         self.replies = replies or {}
+        self.sent: list[bytes] = []
 
     def readline(self) -> bytes:
         return self.incoming.readline()
@@ -28,6 +26,7 @@ class FakePort:
         return self.incoming.read(size)
 
     def write(self, data: bytes, /) -> int:
+        self.sent.append(data)
         self.incoming = io.BytesIO(self.incoming.read() + self.replies.get(data, b""))
         return len(data)
 
@@ -140,3 +139,39 @@ def test_busy_port_says_what_to_close(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(FakeSerial, "refuses_to_open", True)
     with pytest.raises(RoverError, match=r"COM5.*serial monitor"), open_port("COM5"):
         pass
+
+
+def test_sensors_reads_the_sensor_line() -> None:
+    port = FakePort(seal("rover-uno version=0.2.0") + seal("sensors distance=30"))
+    assert read_sensors(port, timeout=0.2) == {"distance": "30"}
+
+
+def test_stop_is_sent_as_a_sealed_line() -> None:
+    port = FakePort()
+    stop(port)
+    assert port.sent == [seal("stop")]
+
+
+def test_drive_keeps_asking_then_stops() -> None:
+    moving = seal("sensors reason=moving")
+    port = FakePort(replies={seal("drive 100 -100"): moving, seal("stop"): b""})
+    assert drive(port, 100, -100, seconds=0.35) == ["moving"]
+    assert port.sent[-1] == seal("stop")
+    assert port.sent[:-1] == [seal("drive 100 -100")] * 4
+
+
+def test_drive_reports_why_the_car_stopped() -> None:
+    lines = [seal("sensors reason=slowed"), seal("sensors reason=obstacle")]
+    port = FakePort(stored=b"".join(lines))
+    assert drive(port, 100, 100, seconds=0.05) == ["slowed", "obstacle"]
+
+
+def test_drive_stops_when_interrupted() -> None:
+    class Interrupted(FakePort):
+        def readline(self) -> bytes:
+            raise KeyboardInterrupt
+
+    port = Interrupted()
+    with pytest.raises(KeyboardInterrupt):
+        drive(port, 100, 100, seconds=1)
+    assert port.sent[-1] == seal("stop")

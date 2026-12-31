@@ -1,4 +1,4 @@
-"""Reads the checksummed lines that both boards send (see firmware/shared/lib/link)."""
+"""Reads and writes the checksummed lines that both boards use (see firmware/shared/lib/link)."""
 
 from binascii import crc_hqx
 
@@ -6,6 +6,11 @@ from binascii import crc_hqx
 def crc16(data: bytes) -> int:
     """CRC-16/CCITT-FALSE, the same as rover::crc16."""
     return crc_hqx(data, 0xFFFF)
+
+
+def seal(text: str) -> bytes:
+    data = text.encode("ascii")
+    return b"%s*%04X\n" % (data, crc16(data))
 
 
 def unseal(line: bytes) -> str | None:

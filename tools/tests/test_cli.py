@@ -48,3 +48,43 @@ def test_errors_print_on_a_console_without_unicode(monkeypatch: pytest.MonkeyPat
     assert cli.main(["status", "uno"]) == 1
     console.seek(0)
     assert "compiler said \\ufffd" in console.read()
+
+
+def test_drive_needs_permission_to_move(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def touched(_board: str) -> str:
+        raise AssertionError("looked for the car without permission")
+
+    monkeypatch.setattr(cli, "find_port", touched)
+    assert cli.main(["--json", "drive", "forward"]) == 1
+    assert "--allow-movement" in json.loads(capsys.readouterr().out)["error"]
+
+
+@pytest.mark.parametrize(
+    "option", [("--seconds", "6"), ("--seconds", "0"), ("--seconds", "nan"), ("--speed", "256")]
+)
+def test_drive_has_limits(option: tuple[str, str]) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["drive", "forward", "--allow-movement", *option])
+
+
+@pytest.mark.parametrize(
+    ("direction", "speeds"),
+    [("forward", (90, 90)), ("back", (-90, -90)), ("left", (-90, 90)), ("right", (90, -90))],
+)
+def test_drive_directions(
+    monkeypatch: pytest.MonkeyPatch, direction: str, speeds: tuple[int, int]
+) -> None:
+    asked: list[tuple[int, int, float]] = []
+
+    def record(_stream: object, left: int, right: int, seconds: float) -> list[str]:
+        asked.append((left, right, seconds))
+        return ["moving"]
+
+    monkeypatch.setattr(cli, "find_port", lambda _board: "COM5")
+    monkeypatch.setattr(cli, "open_port", lambda _port, _timeout: nullcontext())
+    monkeypatch.setattr(cli, "drive", record)
+    options = ["--allow-movement", "--speed", "90", "--seconds", "0.5"]
+    assert cli.main(["drive", direction, *options]) == 0
+    assert asked == [(*speeds, 0.5)]

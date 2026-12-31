@@ -1,5 +1,6 @@
 """Talks to a connected board over USB."""
 
+import math
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -8,9 +9,10 @@ from typing import Protocol
 import serial
 
 from rover.errors import RoverError
-from rover.messages import crc16, parse_fields, unseal
+from rover.messages import crc16, parse_fields, seal, unseal
 
 BAUD = 115200
+ASK_EVERY = 0.1  # seconds; the car stops after 0.3 without a command
 
 
 class Stream(Protocol):
@@ -20,9 +22,9 @@ class Stream(Protocol):
 
 
 @contextmanager
-def open_port(port: str) -> Iterator[serial.Serial]:
+def open_port(port: str, timeout: float = 0.25) -> Iterator[serial.Serial]:
     """Opens the port, and turns serial errors into clear ones for as long as it is open."""
-    connection = serial.Serial(baudrate=BAUD, timeout=0.25, write_timeout=2)
+    connection = serial.Serial(baudrate=BAUD, timeout=timeout, write_timeout=2)
     connection.port = port
     # With these lines on, opening or closing the port can restart the board.
     connection.dtr = False
@@ -90,6 +92,38 @@ def read_snapshot(stream: Stream, timeout: float = 10) -> bytes:
             raise RoverError(f"unexpected answer from the camera board: {fields}") from error
         return _read_picture(stream, size, checksum, timeout)
     raise RoverError("the camera board did not answer; is our program on it?")
+
+
+def read_sensors(stream: Stream, timeout: float = 3) -> dict[str, str]:
+    for name, fields in _messages(stream, timeout):
+        if name == "sensors":
+            return fields
+    raise RoverError("no sensor readings from the uno; is our program on it?")
+
+
+def stop(stream: Stream) -> None:
+    stream.write(seal("stop"))
+
+
+def drive(stream: Stream, left: int, right: int, seconds: float) -> list[str]:
+    """Asks for a movement and returns what the safety layer made of it, in order.
+
+    Needs a port with a short read timeout, so that the commands go out in time.
+    """
+    reasons: list[str] = []
+    command = seal(f"drive {left} {right}")
+    start = time.monotonic()
+    try:
+        for turn in range(math.ceil(seconds / ASK_EVERY)):
+            stream.write(command)
+            ends = start + min(seconds, (turn + 1) * ASK_EVERY)
+            for name, fields in _messages(stream, ends - time.monotonic()):
+                reason = fields.get("reason")
+                if name == "sensors" and reason and reasons[-1:] != [reason]:
+                    reasons.append(reason)
+    finally:
+        stop(stream)
+    return reasons
 
 
 def _read_picture(stream: Stream, size: int, checksum: int, timeout: float) -> bytes:
