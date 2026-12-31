@@ -3,7 +3,14 @@
 Custom software for an ELEGOO Smart Robot Car V4.0. Read `docs/design/basics.md` (approved design) and `docs/hardware.md` (pins and gotchas) before changing anything.
 
 ## State
-Design approved, no firmware yet. Next: write the implementation plan for milestone 0, then build milestone by milestone. Update this section when a milestone is finished.
+Milestone 0 is done: tools, checks, a proof program on each board, and a trial restore of both backups. Next: plan milestone 1, the safe base. Update this section when a milestone is finished.
+
+## Commands
+- `uv run rover check`: everything that needs no hardware. Run it before each commit; GitHub runs the same.
+- `uv run rover build`, `flash uno|camera`, `status uno|camera`, `snapshot`. `--json` goes right after `rover`.
+- One firmware test: `uv run pio test -d firmware/shared -f test_line`.
+- Pictures in `snapshots/` show the home. Never commit them.
+- Python stays on 3.14 until `windows-curses` supports 3.15.
 
 ## Safety rules
 - Ask Mark before running anything that can move the car. Wheels raised for first tests.
