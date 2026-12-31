@@ -5,7 +5,7 @@ description = "Command-line helper for building, testing and flashing the rover"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = "==3.15.*"
+requires-python = "==3.14.*"
 dependencies = [
     "esptool==5.7.0",
     "platformio==6.2.0",

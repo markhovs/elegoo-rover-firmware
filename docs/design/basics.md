@@ -79,11 +79,11 @@ Versions checked on 2026-12-31. Everything is pinned.
 | espressif32 / ESP-IDF | 9.0.0 / 6.1.1 | Camera board |
 | esp32-camera | 2.2.0 | Camera driver |
 | atmelavr | 5.3.0 | Uno |
-| uv | 0.13.16 | Installs the Python tools from a lockfile |
+| uv / Python | 0.14.0 / 3.14.11 | Installs the Python tools from a lockfile. Python 3.15 waits for a `windows-curses` package, which the ESP-IDF setup installs |
+| Zig | 0.17.1 | C++ compiler for the PC tests, from the same lockfile |
 
 - Firmware in C++ with warnings treated as errors.
 - The control page is one small strict-TypeScript page with no framework, built into the firmware.
-- The PC has no C++ compiler for the automatic tests. Milestone 0 picks a small pinned one.
 - Other libraries are added only when needed, each with a reason.
 
 ## Repo
