@@ -7,10 +7,13 @@ void setUp() {}
 void tearDown() {}
 
 static constexpr Distance kClear = {DistanceState::NoEcho, 0};
-static constexpr Readings kGood = {kClear, Motion::Steady, Battery::Good};
+static constexpr Readings kGood = {kClear, Motion::Steady, Battery::Good, false};
+static constexpr Readings kLifted = {kClear, Motion::Steady, Battery::Good, true};
 
-static Readings at(uint16_t cm) { return {{DistanceState::Valid, cm}, Motion::Steady, Battery::Good}; }
-static Readings with(Motion motion) { return {kClear, motion, Battery::Good}; }
+static Readings at(uint16_t cm) {
+  return {{DistanceState::Valid, cm}, Motion::Steady, Battery::Good, false};
+}
+static Readings with(Motion motion) { return {kClear, motion, Battery::Good, false}; }
 
 static Decision ask(int16_t left, int16_t right, const Readings &readings) {
   Safety safety;
@@ -45,6 +48,12 @@ static void test_stops_when_commands_stop() {
   expect(0, 0, Reason::CommandLost, safety.decide(kGood, 1301));
 }
 
+static void test_a_finished_stop_is_not_a_lost_command() {
+  Safety safety;
+  safety.request(0, 0, 1000);
+  expect(0, 0, Reason::Idle, safety.decide(kGood, 2000));
+}
+
 static void test_a_lost_command_never_comes_back_when_the_clock_wraps() {
   Safety safety;
   safety.request(200, 200, 1000);
@@ -65,7 +74,7 @@ static void test_slows_down_with_distance_then_stops() {
   expect(82, 82, Reason::Slowed, ask(200, 200, at(21)));
   expect(0, 0, Reason::Obstacle, ask(200, 200, at(20)));
   expect(0, 0, Reason::Obstacle,
-         ask(200, 200, {{DistanceState::TooClose, 0}, Motion::Steady, Battery::Good}));
+         ask(200, 200, {{DistanceState::TooClose, 0}, Motion::Steady, Battery::Good, false}));
 }
 
 static void test_slowing_keeps_the_curve() {
@@ -78,7 +87,7 @@ static void test_may_turn_away_or_reverse_from_an_obstacle() {
 }
 
 static void test_crawls_without_a_working_sensor() {
-  const Readings noDistance = {{DistanceState::Fault, 0}, Motion::Steady, Battery::Good};
+  const Readings noDistance = {{DistanceState::Fault, 0}, Motion::Steady, Battery::Good, false};
   expect(80, 80, Reason::Slowed, ask(200, 200, noDistance));
   expect(80, -80, Reason::Slowed, ask(200, -200, noDistance));
   expect(-80, -80, Reason::Slowed, ask(-200, -200, noDistance));
@@ -100,12 +109,12 @@ static void test_reverses_slowly_and_briefly() {
 }
 
 static void test_a_bump_tilt_or_lift_stops_until_the_driver_lets_go() {
-  const Motion motions[] = {Motion::Bump, Motion::Tilt, Motion::Lift};
+  const Readings causes[] = {with(Motion::Bump), with(Motion::Tilt), kLifted};
   const Reason reasons[] = {Reason::Bump, Reason::Tilt, Reason::Lift};
   for (uint8_t i = 0; i < 3; ++i) {
     Safety safety;
     safety.request(200, 200, 0);
-    expect(0, 0, reasons[i], safety.decide(with(motions[i]), 0));
+    expect(0, 0, reasons[i], safety.decide(causes[i], 0));
     safety.request(200, 200, 100);
     expect(0, 0, reasons[i], safety.decide(kGood, 100));
     expect(0, 0, Reason::CommandLost, safety.decide(kGood, 401));
@@ -122,17 +131,18 @@ static void test_does_not_start_while_tilted() {
 }
 
 static void test_battery() {
-  expect(200, 200, Reason::Moving, ask(200, 200, {kClear, Motion::Steady, Battery::Warn}));
-  expect(0, 0, Reason::BatteryLow, ask(200, 200, {kClear, Motion::Steady, Battery::Low}));
-  expect(0, 0, Reason::BatteryLow, ask(100, -100, {kClear, Motion::Steady, Battery::Low}));
+  expect(200, 200, Reason::Moving, ask(200, 200, {kClear, Motion::Steady, Battery::Warn, false}));
+  expect(0, 0, Reason::BatteryLow, ask(200, 200, {kClear, Motion::Steady, Battery::Low, false}));
+  expect(0, 0, Reason::BatteryLow, ask(100, -100, {kClear, Motion::Steady, Battery::Low, false}));
 }
 
 static void test_combined_faults_use_the_strictest_rule() {
   const Distance fault = {DistanceState::Fault, 0};
-  expect(0, 0, Reason::Tilt, ask(200, 200, {fault, Motion::Tilt, Battery::Low}));
-  expect(0, 0, Reason::BatteryLow, ask(200, 200, {fault, Motion::Fault, Battery::Low}));
+  expect(0, 0, Reason::Tilt, ask(200, 200, {fault, Motion::Tilt, Battery::Low, false}));
+  expect(0, 0, Reason::Lift, ask(200, 200, {fault, Motion::Fault, Battery::Low, true}));
+  expect(0, 0, Reason::BatteryLow, ask(200, 200, {fault, Motion::Fault, Battery::Low, false}));
   expect(0, 0, Reason::Obstacle,
-         ask(200, 200, {{DistanceState::Valid, 10}, Motion::Fault, Battery::Warn}));
+         ask(200, 200, {{DistanceState::Valid, 10}, Motion::Fault, Battery::Warn, false}));
 }
 
 int main() {
@@ -141,6 +151,7 @@ int main() {
   RUN_TEST(test_passes_a_safe_request_through);
   RUN_TEST(test_limits_absurd_requests);
   RUN_TEST(test_stops_when_commands_stop);
+  RUN_TEST(test_a_finished_stop_is_not_a_lost_command);
   RUN_TEST(test_a_lost_command_never_comes_back_when_the_clock_wraps);
   RUN_TEST(test_keeps_driving_across_the_clock_wrap);
   RUN_TEST(test_slows_down_with_distance_then_stops);

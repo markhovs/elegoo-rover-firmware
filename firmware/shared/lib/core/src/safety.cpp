@@ -40,9 +40,9 @@ void Safety::request(int16_t left, int16_t right, uint32_t now) {
 Decision Safety::decide(const Readings &readings, uint32_t now) {
   // Forget a lost command, so it can't look fresh again when the clock wraps.
   if (fresh_ && now - requestedAt_ > kCommandTimeoutMs) {
+    lost_ = left_ != 0 || right_ != 0;
     left_ = right_ = 0;
     fresh_ = false;
-    lost_ = true;
   }
   const bool asked = left_ != 0 || right_ != 0;
   if (!asked) blocked_ = Reason::Idle;
@@ -59,7 +59,7 @@ Decision Safety::decide(const Readings &readings, uint32_t now) {
 
   if (readings.motion == Motion::Bump) blocked_ = Reason::Bump;
   if (readings.motion == Motion::Tilt) blocked_ = Reason::Tilt;
-  if (readings.motion == Motion::Lift) blocked_ = Reason::Lift;
+  if (readings.lifted) blocked_ = Reason::Lift;
 
   if (blocked_ != Reason::Idle) return {0, 0, blocked_};
   if (!asked) return {0, 0, lost_ ? Reason::CommandLost : Reason::Idle};

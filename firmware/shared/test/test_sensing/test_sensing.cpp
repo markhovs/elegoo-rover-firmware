@@ -1,5 +1,6 @@
 #include <battery.h>
 #include <distance.h>
+#include <lift.h>
 #include <motion.h>
 #include <unity.h>
 
@@ -111,35 +112,50 @@ static void expectMotion(Motion wanted, Motion actual) {
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(wanted), static_cast<uint8_t>(actual));
 }
 
-static void test_standing_and_normal_driving_are_steady() {
+// The numbers in the next four tests were measured on the car on 2026-12-31.
+static void test_taps_and_sliding_are_not_a_bump() {
   MotionWatch watch;
-  expectMotion(Motion::Steady, hold(watch, 0, 0, kG, 200));
-  expectMotion(Motion::Steady, hold(watch, 3000, 0, kG, 20));
-  expectMotion(Motion::Steady, hold(watch, -300, 500, kG + 1200, 1));
+  hold(watch, 178, -243, 8052, 50);
+  expectMotion(Motion::Steady, hold(watch, 178, -243 - 2732, 8052, 1));
+  expectMotion(Motion::Steady, hold(watch, 178 + 1825, -243, 8052 + 797, 3));
 }
 
-static void test_a_sharp_knock_is_a_bump() {
+static void test_a_push_like_a_chair_leg_is_a_bump() {
   MotionWatch watch;
-  hold(watch, 0, 0, kG, 50);
-  expectMotion(Motion::Bump, hold(watch, -9000, 0, kG, 1));
+  hold(watch, 178, -243, 8052, 50);
+  expectMotion(Motion::Bump, hold(watch, 178, -243 - 6291, 8052, 1));
 }
 
-static void test_a_lift_is_noticed_but_one_jolt_is_not() {
-  MotionWatch watch;
-  hold(watch, 0, 0, kG, 50);
-  expectMotion(Motion::Steady, hold(watch, 0, 0, kG + 4000, 1));
-  expectMotion(Motion::Steady, hold(watch, 0, 0, kG, 20));
-  expectMotion(Motion::Lift, hold(watch, 0, 0, kG + 4000, 3));
-}
-
-static void test_a_steep_or_upside_down_car_is_tilted() {
+static void test_a_tilted_car_is_noticed() {
   MotionWatch side;
-  hold(side, 0, 5800, 5800, 1);
-  expectMotion(Motion::Tilt, side.update(0, 5800, 5800));
+  hold(side, 178, -243, 8052, 50);
+  expectMotion(Motion::Tilt, hold(side, -3859, -312, 6929, 100));
   MotionWatch upsideDown;
   expectMotion(Motion::Tilt, upsideDown.update(0, 0, -kG));
   MotionWatch ramp;  // 20 degrees
   expectMotion(Motion::Steady, hold(ramp, 2800, 0, 7700, 100));
+}
+
+static void test_a_lift_is_seen_by_the_floor_sensors() {
+  LiftWatch watch;
+  TEST_ASSERT_FALSE(watch.update(41, 39, 43));
+  TEST_ASSERT_FALSE(watch.update(987, 985, 991));
+  TEST_ASSERT_FALSE(watch.update(987, 985, 991));
+  TEST_ASSERT_TRUE(watch.update(987, 985, 991));
+  TEST_ASSERT_FALSE(watch.update(941, 990, 990));
+  TEST_ASSERT_FALSE(watch.update(989, 988, 993));
+}
+
+static void test_remembers_the_hardest_knock() {
+  MotionWatch watch;
+  hold(watch, 0, 0, kG, 50);
+  hold(watch, -5000, 1000, kG, 1);
+  hold(watch, 0, 0, kG, 5);
+  TEST_ASSERT_EQUAL_UINT16(6000, watch.takeKnock());
+  TEST_ASSERT_EQUAL_UINT16(0, watch.takeKnock());
+  hold(watch, 32767, 32767, kG, 1);
+  hold(watch, -32768, -32768, kG, 1);
+  TEST_ASSERT_EQUAL_UINT16(65535, watch.takeKnock());
 }
 
 static void test_extreme_samples_do_not_overflow() {
@@ -196,10 +212,11 @@ int main() {
   RUN_TEST(test_a_fault_clears_after_steady_readings);
   RUN_TEST(test_far_echoes_that_come_and_go_are_not_a_fault);
   RUN_TEST(test_a_silent_sensor_is_a_fault);
-  RUN_TEST(test_standing_and_normal_driving_are_steady);
-  RUN_TEST(test_a_sharp_knock_is_a_bump);
-  RUN_TEST(test_a_lift_is_noticed_but_one_jolt_is_not);
-  RUN_TEST(test_a_steep_or_upside_down_car_is_tilted);
+  RUN_TEST(test_taps_and_sliding_are_not_a_bump);
+  RUN_TEST(test_a_push_like_a_chair_leg_is_a_bump);
+  RUN_TEST(test_a_tilted_car_is_noticed);
+  RUN_TEST(test_a_lift_is_seen_by_the_floor_sensors);
+  RUN_TEST(test_remembers_the_hardest_knock);
   RUN_TEST(test_extreme_samples_do_not_overflow);
   RUN_TEST(test_battery_levels);
   RUN_TEST(test_a_motor_start_is_not_an_empty_battery);
