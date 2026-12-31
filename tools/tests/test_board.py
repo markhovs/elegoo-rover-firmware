@@ -14,15 +14,21 @@ def seal(text: str) -> bytes:
     return f"{text}*{crc_hqx(text.encode(), 0xFFFF):04X}\n".encode()
 
 
-class FakePort(io.BytesIO):
-    """Serial port that has already received `incoming`; reads past the end time out empty."""
+class FakePort:
+    """A board: `stored` waits in its buffer, and each command it receives adds its reply."""
 
-    def __init__(self, incoming: bytes) -> None:
-        super().__init__(incoming)
-        self.sent = b""
+    def __init__(self, stored: bytes = b"", replies: dict[bytes, bytes] | None = None) -> None:
+        self.incoming = io.BytesIO(stored)
+        self.replies = replies or {}
 
-    def write(self, data: bytes) -> int:  # type: ignore[override]  # narrower than BytesIO
-        self.sent += data
+    def readline(self) -> bytes:
+        return self.incoming.readline()
+
+    def read(self, size: int, /) -> bytes:
+        return self.incoming.read(size)
+
+    def write(self, data: bytes, /) -> int:
+        self.incoming = io.BytesIO(self.incoming.read() + self.replies.get(data, b""))
         return len(data)
 
 
@@ -44,30 +50,93 @@ def test_status_from_other_software_is_an_error() -> None:
 
 
 def test_snapshot_returns_the_picture_after_status_lines() -> None:
-    port = FakePort(seal("rover-camera version=0.1.0") + snapshot(JPEG) + JPEG)
-    assert read_snapshot(port, timeout=0.2) == JPEG
-    assert port.sent == b"s"
+    answer = seal("rover-camera version=0.1.0") + snapshot(JPEG) + JPEG
+    assert read_snapshot(FakePort(replies={b"s": answer}), timeout=0.2) == JPEG
 
 
 def test_cut_off_picture_is_an_error() -> None:
     with pytest.raises(RoverError, match="cut off"):
-        read_snapshot(FakePort(snapshot(JPEG) + JPEG[:100]), timeout=0.05)
+        read_snapshot(FakePort(replies={b"s": snapshot(JPEG) + JPEG[:100]}), timeout=0.05)
 
 
 def test_damaged_picture_is_an_error() -> None:
     with pytest.raises(RoverError, match="damaged"):
-        read_snapshot(FakePort(snapshot(JPEG, crc=0) + JPEG), timeout=0.2)
+        read_snapshot(FakePort(replies={b"s": snapshot(JPEG, crc=0) + JPEG}), timeout=0.2)
 
 
 def test_camera_fault_is_reported() -> None:
     with pytest.raises(RoverError, match="no_camera"):
-        read_snapshot(FakePort(seal("snapshot error=no_camera")), timeout=0.2)
+        read_snapshot(FakePort(replies={b"s": seal("snapshot error=no_camera")}), timeout=0.2)
+
+
+def test_snapshot_header_without_a_checksum_is_an_error() -> None:
+    with pytest.raises(RoverError, match="unexpected"):
+        read_snapshot(FakePort(replies={b"s": seal("snapshot bytes=4")}), timeout=0.2)
+
+
+def test_snapshot_ignores_the_rest_of_an_interrupted_one() -> None:
+    port = FakePort(stored=JPEG[50:], replies={b"s": snapshot(JPEG) + JPEG})
+    assert read_snapshot(port, timeout=0.2) == JPEG
+
+
+def test_camera_status_is_fresh_not_a_stored_line() -> None:
+    port = FakePort(
+        stored=seal("rover-camera uptime_ms=1197"),
+        replies={b"?": seal("rover-camera uptime_ms=90000")},
+    )
+    assert read_status(port, "camera", timeout=0.2) == {"uptime_ms": "90000"}
+
+
+def test_line_with_a_malformed_field_is_skipped() -> None:
+    port = FakePort(seal("rover-uno state=UNKNOWN ERROR") + seal("rover-uno version=0.1.0"))
+    assert read_status(port, "uno", timeout=0.2) == {"version": "0.1.0"}
+
+
+class FakeSerial:
+    """Opens, then fails on use, like a pulled cable or a board that stopped reading."""
+
+    error = serial.SerialException("device disconnected")
+    refuses_to_open = False
+    lines_when_opened: tuple[bool, bool] | None = None
+
+    def __init__(self, *_args: object, **_kwargs: object) -> None:
+        self.port: str | None = None
+        self.dtr = self.rts = True
+
+    def open(self) -> None:
+        if self.refuses_to_open:
+            raise serial.SerialException("could not open port 'COM5': PermissionError(13)")
+        type(self).lines_when_opened = (self.dtr, self.rts)
+
+    def close(self) -> None: ...
+
+    def readline(self) -> bytes:
+        raise self.error
+
+
+@pytest.fixture(autouse=True)
+def fake_serial(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(serial, "Serial", FakeSerial)
+
+
+def test_opening_a_port_does_not_restart_the_board() -> None:
+    with open_port("COM5"):
+        pass
+    assert FakeSerial.lines_when_opened == (False, False)
+
+
+@pytest.mark.parametrize(
+    "error", [serial.SerialException("gone"), serial.SerialTimeoutException("Write timeout")]
+)
+def test_lost_connection_is_a_clear_error(
+    monkeypatch: pytest.MonkeyPatch, error: serial.SerialException
+) -> None:
+    monkeypatch.setattr(FakeSerial, "error", error)
+    with pytest.raises(RoverError, match="lost the connection on COM5"), open_port("COM5") as port:
+        read_status(port, "uno")
 
 
 def test_busy_port_says_what_to_close(monkeypatch: pytest.MonkeyPatch) -> None:
-    def refuse(*_args: object, **_kwargs: object) -> None:
-        raise serial.SerialException("could not open port 'COM5': PermissionError(13)")
-
-    monkeypatch.setattr(serial, "Serial", refuse)
-    with pytest.raises(RoverError, match=r"COM5.*serial monitor"):
-        open_port("COM5")
+    monkeypatch.setattr(FakeSerial, "refuses_to_open", True)
+    with pytest.raises(RoverError, match=r"COM5.*serial monitor"), open_port("COM5"):
+        pass
