@@ -1,6 +1,6 @@
 import pytest
 
-from rover.messages import parse_fields, unseal
+from rover.messages import parse_fields, seal, unseal
 
 
 def test_unseals_the_published_check_value() -> None:
@@ -28,3 +28,7 @@ def test_parses_fields() -> None:
         "rover-uno",
         {"version": "0.1.0", "uptime_ms": "1000"},
     )
+
+
+def test_seals_the_published_check_value() -> None:
+    assert seal("123456789") == b"123456789*29B1\n"
