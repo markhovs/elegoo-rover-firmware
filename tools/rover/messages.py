@@ -19,7 +19,9 @@ def unseal(line: bytes) -> str | None:
         return None
 
 
-def parse_fields(text: str) -> tuple[str, dict[str, str]]:
-    """Splits "name key=value key=value"."""
+def parse_fields(text: str) -> tuple[str, dict[str, str]] | None:
+    """Splits "name key=value key=value", or returns None for any other text."""
     name, *fields = text.split(" ")
+    if not all("=" in field for field in fields):
+        return None
     return name, dict(field.split("=", 1) for field in fields)

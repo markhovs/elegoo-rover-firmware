@@ -1,7 +1,9 @@
 """The `rover` command."""
 
 import argparse
+import io
 import json
+import sys
 from collections.abc import Sequence
 from datetime import datetime
 
@@ -40,7 +42,8 @@ def _run(options: argparse.Namespace) -> dict[str, object]:
         case "status":
             port = find_port(options.board)
             with open_port(port) as stream:
-                return {"ok": True, "port": port, **read_status(stream, options.board)}
+                fields = read_status(stream, options.board)
+            return {"ok": fields.get("camera", "ok") == "ok", "port": port, **fields}
         case _:
             with open_port(find_port("camera")) as stream:
                 picture = read_snapshot(stream)
@@ -51,6 +54,9 @@ def _run(options: argparse.Namespace) -> dict[str, object]:
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
+    # Compiler output can hold characters that a Windows console cannot print.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="backslashreplace")
     options = _parser().parse_args(arguments)
     try:
         result = _run(options)

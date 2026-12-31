@@ -45,6 +45,7 @@ Same camera pins as `CAMERA_MODEL_ESP32S3_EYE`.
 ## Things to know
 - **S1 switch:** "upload" to use the Uno over USB, "cam" to let the camera board send to the Uno.
 - **USB-C:** the camera board has no CC resistors, so a C-to-C cable gives no power. Use a USB-A to USB-C data cable.
+- **Serial lines:** on the camera board, closing the port with DTR and RTS on restarts it. The first picture after a start is dark. `rover` keeps both lines off.
 - **Unmeasured:** the schematics show the Uno's 5 V TX going straight into the 3.3 V GPIO3. Measure it before our firmware uses the link.
 - **Uno EEPROM** can't be read through the bootloader: avrdude returns program memory instead, without an error.
 - **Distance sensor (2026-12-31):** the original returns random values, mostly 0 to 20 cm, with two different cables. Replacement ordered. Retest with a flat object at 30 cm.

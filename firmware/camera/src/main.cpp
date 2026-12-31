@@ -1,5 +1,5 @@
 // Milestone 0: proves that we can build, flash and read the camera board.
-// Prints a status line each second. Receiving 's' sends one JPEG:
+// It speaks only when asked: '?' sends a status line, and 's' sends one JPEG as
 // a line "snapshot bytes=N crc=XXXX*XXXX", then N raw bytes.
 #include <crc16.h>
 #include <driver/usb_serial_jtag.h>
@@ -8,6 +8,7 @@
 #include <esp_chip_info.h>
 #include <esp_log.h>
 #include <esp_psram.h>
+#include <esp_rom_sys.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <inttypes.h>
@@ -19,7 +20,6 @@
 
 namespace {
 
-constexpr TickType_t kStatusInterval = pdMS_TO_TICKS(1000);
 constexpr TickType_t kWriteTimeout = pdMS_TO_TICKS(1000);
 constexpr size_t kLineSize = 160;
 
@@ -44,21 +44,23 @@ bool sendLine(char (&line)[kLineSize]) {
 void sendStatus(esp_err_t camera) {
   esp_chip_info_t chip;
   esp_chip_info(&chip);
+  char fault[16];
+  snprintf(fault, sizeof fault, "0x%x", static_cast<unsigned>(camera));
   char line[kLineSize];
   snprintf(line, sizeof line,
            "rover-camera version=0.1.0 uptime_ms=%" PRId64
            " chip=%s revision=%u psram_bytes=%u camera=%s",
            esp_timer_get_time() / 1000, CONFIG_IDF_TARGET, static_cast<unsigned>(chip.revision),
            static_cast<unsigned>(esp_psram_is_initialized() ? esp_psram_get_size() : 0),
-           esp_err_to_name(camera));
+           camera == ESP_OK ? "ok" : fault);
   sendLine(line);
 }
 
-void sendSnapshot() {
+void sendSnapshot(esp_err_t camera) {
   char line[kLineSize];
-  camera_fb_t *frame = esp_camera_fb_get();
+  camera_fb_t *frame = camera == ESP_OK ? esp_camera_fb_get() : nullptr;
   if (frame == nullptr) {
-    snprintf(line, sizeof line, "snapshot error=no_frame");
+    snprintf(line, sizeof line, "snapshot error=%s", camera == ESP_OK ? "no_frame" : "no_camera");
     sendLine(line);
     return;
   }
@@ -76,23 +78,19 @@ extern "C" void app_main() {
   usb_serial_jtag_vfs_use_driver();
 
   const esp_err_t camera = startCamera();
-  // From here on the port carries only our lines and pictures.
+  // From here on the port carries only our lines and pictures: no log messages, and no
+  // direct ROM prints, which the camera driver uses for its own warnings.
   esp_log_level_set("*", ESP_LOG_NONE);
+  esp_rom_install_channel_putc(1, nullptr);
+  esp_rom_install_channel_putc(2, nullptr);
 
-  TickType_t lastStatus = xTaskGetTickCount();
   while (true) {
     uint8_t command = 0;
-    if (usb_serial_jtag_read_bytes(&command, 1, pdMS_TO_TICKS(50)) == 1 && command == 's') {
-      if (camera == ESP_OK) {
-        sendSnapshot();
-      } else {
-        char line[kLineSize] = "snapshot error=no_camera";
-        sendLine(line);
-      }
-    }
-    if (xTaskGetTickCount() - lastStatus >= kStatusInterval) {
-      lastStatus = xTaskGetTickCount();
+    if (usb_serial_jtag_read_bytes(&command, 1, portMAX_DELAY) != 1) continue;
+    if (command == '?') {
       sendStatus(camera);
+    } else if (command == 's') {
+      sendSnapshot(camera);
     }
   }
 }
