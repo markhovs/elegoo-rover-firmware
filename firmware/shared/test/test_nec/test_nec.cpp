@@ -72,6 +72,15 @@ static void test_other_remotes_are_ignored() {
   TEST_ASSERT_FALSE(send(decoder, 0xB946FE01));
 }
 
+static void test_one_missed_repeat_does_not_end_the_press() {
+  NecDecoder decoder;
+  send(decoder, kUp);
+  decoder.onInterval(97000);
+  TEST_ASSERT_TRUE(decoder.onInterval(kRepeat));
+  decoder.onInterval(205000);  // one repeat never arrived
+  TEST_ASSERT_TRUE(decoder.onInterval(kRepeat));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_decodes_the_up_arrow);
@@ -82,5 +91,6 @@ int main() {
   RUN_TEST(test_a_damaged_frame_is_ignored);
   RUN_TEST(test_a_damaged_frame_does_not_repeat_the_old_key);
   RUN_TEST(test_other_remotes_are_ignored);
+  RUN_TEST(test_one_missed_repeat_does_not_end_the_press);
   return UNITY_END();
 }

@@ -88,3 +88,32 @@ def test_drive_directions(
     options = ["--allow-movement", "--speed", "90", "--seconds", "0.5"]
     assert cli.main(["drive", direction, *options]) == 0
     assert asked == [(*speeds, 0.5)]
+
+
+@pytest.mark.parametrize(
+    ("reasons", "moved"),
+    [
+        (["idle", "slowed"], True),
+        (["moving", "obstacle"], True),
+        (["idle", "battery_low"], False),
+        ([], True),  # too short for a report, but the car did answer
+    ],
+)
+def test_drive_fails_when_the_car_refused(
+    monkeypatch: pytest.MonkeyPatch, reasons: list[str], moved: bool
+) -> None:
+    monkeypatch.setattr(cli, "find_port", lambda _board: "COM5")
+    monkeypatch.setattr(cli, "open_port", lambda _port, _timeout: nullcontext())
+    monkeypatch.setattr(cli, "drive", lambda *_arguments: reasons)
+    assert cli.main(["drive", "forward", "--allow-movement"]) == (0 if moved else 1)
+
+
+def test_interrupting_gives_a_result(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def interrupted(_board: str) -> str:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "find_port", interrupted)
+    assert cli.main(["--json", "stop"]) == 1
+    assert json.loads(capsys.readouterr().out) == {"ok": False, "error": "interrupted"}

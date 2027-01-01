@@ -63,6 +63,19 @@ static void test_survives_the_clock_wrapping() {
   TEST_ASSERT_EQUAL_INT16(40, run(ramp, 80, now, 120));
 }
 
+static void test_turning_does_not_roll_forward_first() {
+  rover::Ramps ramps;
+  uint32_t now = 5000;
+  while (now < 6000) ramps.update(160, 160, ++now);
+  TEST_ASSERT_EQUAL_INT16(160, ramps.left());
+  TEST_ASSERT_EQUAL_INT16(160, ramps.right());
+  while (now < 7000) {
+    ramps.update(-130, 130, ++now);
+    TEST_ASSERT_EQUAL_INT16(0, ramps.left() + ramps.right());
+  }
+  TEST_ASSERT_EQUAL_INT16(130, ramps.right());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_speed_builds_up_gradually);
@@ -71,5 +84,6 @@ int main() {
   RUN_TEST(test_changing_direction_starts_from_zero);
   RUN_TEST(test_a_late_call_does_not_jump);
   RUN_TEST(test_survives_the_clock_wrapping);
+  RUN_TEST(test_turning_does_not_roll_forward_first);
   return UNITY_END();
 }

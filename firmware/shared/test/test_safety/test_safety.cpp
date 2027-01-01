@@ -145,6 +145,53 @@ static void test_combined_faults_use_the_strictest_rule() {
          ask(200, 200, {{DistanceState::Valid, 10}, Motion::Fault, Battery::Warn, false}));
 }
 
+static void test_a_curve_in_reverse_is_slowed_too() {
+  expect(-25, -100, Reason::Slowed, ask(-50, -200, kGood));
+  expect(-100, -25, Reason::Slowed, ask(-200, -50, kGood));
+}
+
+static void test_an_obstacle_stop_survives_confusing_readings() {
+  const Readings confused = {{DistanceState::Fault, 0}, Motion::Steady, Battery::Good, false};
+  Safety safety;
+  safety.request(200, 200, 0);
+  expect(0, 0, Reason::Obstacle, safety.decide(at(15), 0));
+  safety.request(200, 200, 100);
+  expect(0, 0, Reason::Obstacle, safety.decide(confused, 100));
+  expect(0, 0, Reason::CommandLost, safety.decide(confused, 500));
+  safety.request(200, 200, 600);
+  expect(80, 80, Reason::Slowed, safety.decide(confused, 600));
+}
+
+static void test_drives_on_when_the_obstacle_is_gone() {
+  Safety safety;
+  safety.request(200, 200, 0);
+  expect(0, 0, Reason::Obstacle, safety.decide(at(15), 0));
+  expect(200, 200, Reason::Moving, safety.decide(kGood, 100));
+  const Readings confused = {{DistanceState::Fault, 0}, Motion::Steady, Battery::Good, false};
+  expect(80, 80, Reason::Slowed, safety.decide(confused, 200));
+}
+
+static void test_the_button_stops_until_the_driver_lets_go() {
+  Safety safety;
+  safety.request(200, 200, 0);
+  safety.halt();
+  expect(0, 0, Reason::Button, safety.decide(kGood, 0));
+  safety.request(200, 200, 100);
+  expect(0, 0, Reason::Button, safety.decide(kGood, 100));
+  safety.decide(kGood, 500);
+  safety.request(200, 200, 600);
+  expect(200, 200, Reason::Moving, safety.decide(kGood, 600));
+}
+
+static void test_the_button_does_not_undo_a_bump_stop() {
+  Safety safety;
+  safety.request(200, 200, 0);
+  safety.decide(with(Motion::Bump), 0);
+  safety.halt();
+  safety.request(200, 200, 100);
+  expect(0, 0, Reason::Bump, safety.decide(kGood, 100));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_stands_still_until_asked);
@@ -163,5 +210,10 @@ int main() {
   RUN_TEST(test_does_not_start_while_tilted);
   RUN_TEST(test_battery);
   RUN_TEST(test_combined_faults_use_the_strictest_rule);
+  RUN_TEST(test_a_curve_in_reverse_is_slowed_too);
+  RUN_TEST(test_an_obstacle_stop_survives_confusing_readings);
+  RUN_TEST(test_drives_on_when_the_obstacle_is_gone);
+  RUN_TEST(test_the_button_stops_until_the_driver_lets_go);
+  RUN_TEST(test_the_button_does_not_undo_a_bump_stop);
   return UNITY_END();
 }

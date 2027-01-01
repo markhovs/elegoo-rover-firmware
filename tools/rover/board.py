@@ -101,8 +101,12 @@ def read_sensors(stream: Stream, timeout: float = 3) -> dict[str, str]:
     raise RoverError("no sensor readings from the uno; is our program on it?")
 
 
-def stop(stream: Stream) -> None:
+def stop(stream: Stream, timeout: float = 2) -> None:
     stream.write(seal("stop"))
+    for name, fields in _messages(stream, timeout):
+        if name == "sensors" and fields.get("left") == fields.get("right") == "0":
+            return
+    raise RoverError("the car did not confirm that it stopped; switch its battery off if it moves")
 
 
 def drive(stream: Stream, left: int, right: int, seconds: float) -> list[str]:
@@ -122,7 +126,9 @@ def drive(stream: Stream, left: int, right: int, seconds: float) -> list[str]:
                 if name == "sensors" and reason and reasons[-1:] != [reason]:
                     reasons.append(reason)
     finally:
-        stop(stream)
+        stream.write(seal("stop"))
+    if not reasons:
+        read_sensors(stream)  # an error when the car isn't answering at all
     return reasons
 
 

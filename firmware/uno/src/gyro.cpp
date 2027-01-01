@@ -59,16 +59,28 @@ bool readBytes(uint8_t reg, uint8_t *bytes, uint8_t count) {
   return finish(true);
 }
 
+void pullLow(uint8_t pin) {
+  digitalWrite(pin, LOW);  // INPUT_PULLUP left it high
+  pinMode(pin, OUTPUT);
+  delayMicroseconds(5);
+}
+
 // A sensor that was interrupted in the middle of a byte can hold the bus. Clock it free.
 void freeBus() {
   TWCR = 0;
   pinMode(SDA, INPUT_PULLUP);
   for (uint8_t i = 0; i < 9; ++i) {
-    pinMode(SCL, OUTPUT);
-    delayMicroseconds(5);
+    pullLow(SCL);
     pinMode(SCL, INPUT_PULLUP);
     delayMicroseconds(5);
   }
+  // End with a stop signal, so that it waits for a new start.
+  pullLow(SCL);
+  pullLow(SDA);
+  pinMode(SCL, INPUT_PULLUP);
+  delayMicroseconds(5);
+  pinMode(SDA, INPUT_PULLUP);
+  delayMicroseconds(5);
 }
 
 bool start() {

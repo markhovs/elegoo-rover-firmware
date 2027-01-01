@@ -130,6 +130,14 @@ const char *text(rover::Motion motion) {
   }
 }
 
+const char *text(rover::Battery battery) {
+  switch (battery) {
+    case rover::Battery::Good: return ROVER_TEXT("good");
+    case rover::Battery::Warn: return ROVER_TEXT("warn");
+    default: return ROVER_TEXT("low");
+  }
+}
+
 const char *text(rover::Reason reason) {
   switch (reason) {
     case rover::Reason::Idle: return ROVER_TEXT("idle");
@@ -142,13 +150,14 @@ const char *text(rover::Reason reason) {
     case rover::Reason::Lift: return ROVER_TEXT("lift");
     case rover::Reason::ReverseLimit: return ROVER_TEXT("reverse_limit");
     case rover::Reason::BatteryLow: return ROVER_TEXT("battery_low");
+    case rover::Reason::Button: return ROVER_TEXT("button");
   }
   return ROVER_TEXT("unknown");
 }
 
 // Sends a line piece by piece, only as fast as the port can take it.
 void report(const rover::Decision &decision, uint32_t now) {
-  static char buffer[208];  // the longest sensor line needs 202
+  static char buffer[224];  // the longest sensor line needs 215
   static const char *next = buffer;
   static uint32_t reportedAt;
   static uint8_t round = 0;
@@ -178,6 +187,7 @@ void report(const rover::Decision &decision, uint32_t now) {
     line.add(ROVER_TEXT("y"), acceleration.y);
     line.add(ROVER_TEXT("z"), acceleration.z);
     line.add(ROVER_TEXT("knock"), motionWatch.takeKnock());
+    line.addText(ROVER_TEXT("battery"), text(readings.battery));
     line.add(ROVER_TEXT("battery_mv"), batteryWatch.millivolts());
     line.add(ROVER_TEXT("floor_l"), floorLeft);
     line.add(ROVER_TEXT("floor_m"), floorMiddle);
@@ -204,7 +214,7 @@ void loop() {
   readSensors(now);
   readRemote(now);
   readUsb(now);
-  if (digitalRead(kPinModeButton) == LOW) safety.request(0, 0, now);
+  if (digitalRead(kPinModeButton) == LOW) safety.halt();
   const rover::Decision decision = safety.decide(readings, now);
   motors::apply(decision, now);
   report(decision, now);

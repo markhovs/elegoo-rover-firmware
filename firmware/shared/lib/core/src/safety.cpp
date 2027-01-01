@@ -37,6 +37,10 @@ void Safety::request(int16_t left, int16_t right, uint32_t now) {
   lost_ = false;
 }
 
+void Safety::halt() {
+  if (blocked_ == Reason::Idle) blocked_ = Reason::Button;
+}
+
 Decision Safety::decide(const Readings &readings, uint32_t now) {
   // Forget a lost command, so it can't look fresh again when the clock wraps.
   if (fresh_ && now - requestedAt_ > kCommandTimeoutMs) {
@@ -45,7 +49,10 @@ Decision Safety::decide(const Readings &readings, uint32_t now) {
     fresh_ = false;
   }
   const bool asked = left_ != 0 || right_ != 0;
-  if (!asked) blocked_ = Reason::Idle;
+  if (!asked) {
+    blocked_ = Reason::Idle;
+    obstacleAhead_ = false;
+  }
 
   const int16_t direction = static_cast<int16_t>(left_ + right_);
   if (direction >= 0) {
@@ -66,7 +73,15 @@ Decision Safety::decide(const Readings &readings, uint32_t now) {
   if (readings.battery == Battery::Low) return {0, 0, Reason::BatteryLow};
 
   int16_t limit = kFullSpeed;
-  if (direction > 0) limit = forwardLimit(readings.distance);
+  if (direction > 0) {
+    limit = forwardLimit(readings.distance);
+    // Something moving close by can look like a faulty sensor. Don't crawl into it.
+    if (readings.distance.state != DistanceState::Fault) {
+      obstacleAhead_ = limit == 0;
+    } else if (obstacleAhead_) {
+      limit = 0;
+    }
+  }
   if (limit == 0) return {0, 0, Reason::Obstacle};
   if (direction < 0) limit = lower(limit, kReverseSpeed);
   if (readings.distance.state == DistanceState::Fault || readings.motion == Motion::Fault) {

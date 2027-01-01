@@ -79,7 +79,9 @@ def _run(options: argparse.Namespace) -> dict[str, object]:
                 raise RoverError("this moves the car; add --allow-movement if that is safe")
             left, right = (sign * options.speed for sign in DIRECTIONS[options.direction])
             with open_port(find_port("uno"), 0.02) as stream:
-                return {"ok": True, "reasons": drive(stream, left, right, options.seconds)}
+                reasons = drive(stream, left, right, options.seconds)
+            moved = not reasons or not {"moving", "slowed"}.isdisjoint(reasons)
+            return {"ok": moved, "reasons": reasons}
         case _:
             with open_port(find_port("camera")) as stream:
                 picture = read_snapshot(stream)
@@ -98,6 +100,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         result = _run(options)
     except RoverError as error:
         result = {"ok": False, "error": str(error)}
+    except KeyboardInterrupt:
+        result = {"ok": False, "error": "interrupted"}
     if options.json:
         print(json.dumps(result))
     else:

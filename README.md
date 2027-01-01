@@ -21,7 +21,8 @@ The first run downloads the compilers and takes several minutes. Add `--json` ri
 Keep the car on the floor, away from stairs and tables: it can't see drops yet.
 
 - **Remote:** hold an arrow to drive, let go to stop. OK also stops, and so does the MODE button on the car.
-- **After a bump, tilt or lift** it stays stopped until you let go and press again.
+- **Battery:** under 7.0 V, `rover sensors` shows `battery: warn`. Under 6.6 V the car refuses to drive. A warning light comes later.
+- **After a bump, tilt, lift or the MODE button** it stays stopped until you let go and press again.
 - **Without a working distance sensor** it only crawls, and it won't stop for what's in front of it.
 - **Over USB:** `uv run rover sensors` shows what the car sees and why it stopped. `uv run rover drive` needs `--allow-movement`.
 

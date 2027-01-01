@@ -146,10 +146,17 @@ def test_sensors_reads_the_sensor_line() -> None:
     assert read_sensors(port, timeout=0.2) == {"distance": "30"}
 
 
-def test_stop_is_sent_as_a_sealed_line() -> None:
-    port = FakePort()
-    stop(port)
+def test_stop_waits_until_the_car_says_it_stopped() -> None:
+    lines = seal("sensors left=80 right=80") + seal("sensors left=0 right=0")
+    port = FakePort(replies={seal("stop"): lines})
+    stop(port, timeout=0.2)
     assert port.sent == [seal("stop")]
+
+
+@pytest.mark.parametrize("answer", [b"", seal("sensors left=80 right=80")])
+def test_stop_without_confirmation_is_an_error(answer: bytes) -> None:
+    with pytest.raises(RoverError, match="did not confirm"):
+        stop(FakePort(replies={seal("stop"): answer}), timeout=0.05)
 
 
 def test_drive_keeps_asking_then_stops() -> None:
@@ -158,6 +165,22 @@ def test_drive_keeps_asking_then_stops() -> None:
     assert drive(port, 100, -100, seconds=0.35) == ["moving"]
     assert port.sent[-1] == seal("stop")
     assert port.sent[:-1] == [seal("drive 100 -100")] * 4
+
+
+def test_drive_without_any_answer_is_an_error_and_still_stops() -> None:
+    port = FakePort()
+    with pytest.raises(RoverError, match="no sensor readings"):
+        drive(port, 100, 100, seconds=0.05)
+    assert port.sent[-1] == seal("stop")
+
+
+def test_drive_on_a_lost_port_is_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def write(_self: FakeSerial, _data: bytes) -> int:
+        raise serial.SerialException("gone")
+
+    monkeypatch.setattr(FakeSerial, "write", write, raising=False)
+    with pytest.raises(RoverError, match="lost the connection"), open_port("COM5") as port:
+        drive(port, 100, 100, seconds=0.05)
 
 
 def test_drive_reports_why_the_car_stopped() -> None:
