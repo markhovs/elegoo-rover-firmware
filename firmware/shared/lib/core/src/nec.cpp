@@ -4,6 +4,7 @@ namespace rover {
 
 namespace {
 
+// Shorter than the command timeout, so a car that stopped needs a new press to drive again.
 constexpr uint32_t kForgetUs = 200000;
 
 bool between(uint32_t us, uint16_t low, uint16_t high) { return us >= low && us <= high; }
@@ -11,7 +12,13 @@ bool between(uint32_t us, uint16_t low, uint16_t high) { return us >= low && us 
 }  // namespace
 
 bool NecDecoder::onInterval(uint32_t us) {
-  if (us > kForgetUs) held_ = false;
+  if (held_) {
+    if (us > kForgetUs - unheardUs_) {
+      held_ = false;
+    } else {
+      unheardUs_ += us;
+    }
+  }
   if (between(us, 12400, 14600)) {
     receiving_ = true;
     held_ = false;
@@ -20,6 +27,7 @@ bool NecDecoder::onInterval(uint32_t us) {
   }
   if (between(us, 10500, 12399)) {
     receiving_ = false;
+    unheardUs_ = 0;
     return held_;
   }
   const bool one = between(us, 1900, 2700);
@@ -36,6 +44,7 @@ bool NecDecoder::onInterval(uint32_t us) {
   if ((bits_ & 0xFFFF) != 0xFF00 || (key ^ inverse) != 0xFF) return false;
   key_ = key;
   held_ = true;
+  unheardUs_ = 0;
   return true;
 }
 
