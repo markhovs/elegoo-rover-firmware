@@ -48,7 +48,7 @@ A mode only *requests* a movement. The safety layer decides what reaches the mot
 | No fresh command in Drive for 300 ms | Stop |
 | Obstacle ahead | Slow down with distance, then stop. Turning away is allowed |
 | Distance sensor giving nonsense | Report a fault. Avoid and Follow refuse to run; other modes crawl |
-| Bump, tilt or lifted | Stop |
+| Bump, tilt or lifted | Stop until the driver lets go |
 | Reversing | Slow and short, because the car is blind behind |
 | Battery low | Warn, then refuse to drive |
 | Uno program hangs | Hardware watchdog restarts it with the motors off |
@@ -58,6 +58,8 @@ A mode only *requests* a movement. The safety layer decides what reaches the mot
 - "No echo" and "very close" are separate results. ELEGOO's code treats both as 0 cm.
 - Distances, speeds and times are starting values, to be tuned on the car.
 - **No drop protection yet** (Mark, 2026-12-31): the car stays on the floor, away from stairs and tables. Planned for later: stop when no floor is seen, back off briefly, and trust it only after a test on a low, padded edge.
+- **Bumps are a backup, not the main protection:** at crawl speed a firm hit stops the car, but a hand stopped it in some tries and not in others (2027-01-01). Stopping before contact is the distance sensor's job.
+- **Speed builds up gradually,** because a sudden start shakes the car as much as a bump. Slowing down and stopping are immediate.
 - Lifting is noticed by the floor sensors: about 40 over a light floor, nearly 1000 in the air (measured 2026-12-31). The gyro can't tell a lift from normal movement.
 
 ### Link between the boards

@@ -50,3 +50,19 @@ Same camera pins as `CAMERA_MODEL_ESP32S3_EYE`.
 - **Uno EEPROM** can't be read through the bootloader: avrdude returns program memory instead, without an error.
 - **Distance sensor (2026-12-31):** the original returns random values, mostly 0 to 20 cm, with two different cables. Replacement ordered. Retest with a flat object at 30 cm.
 - **Reversing is blind,** and black tape or dark floors look like a drop to the line sensor.
+- **RAM in use:** `rover status uno` shows how much was never used: at least 1,360 of 2,048 bytes so far.
+- **Watchdog:** works with this car's bootloader (optiboot 4.4). A program hung on purpose while driving restarted with the motors off, in about 0.2 s.
+- **Battery off:** with only USB connected, the battery reads about 4.8 V.
+- **Remote keys:** up 0x46, back 0x15, left 0x44, right 0x43, OK 0x40, NEC address 0.
+
+## Measured on the car
+Sideways shock in gyro units, where 8192 is 1 g:
+
+| Situation | Highest shock |
+|---|---|
+| Light taps, standing | 2,732 |
+| Sudden start, without building up speed | 5,408 |
+| Crawling over the floor, with gradual starts | 4,497 |
+| Hits that stopped the car at crawl speed | 5,573 to 8,853 |
+
+The limit is 5,000. It was only measured at crawl speed, so measure again before driving faster.
