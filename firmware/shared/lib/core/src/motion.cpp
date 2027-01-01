@@ -4,8 +4,9 @@ namespace rover {
 
 namespace {
 
-// 8192 is 1 g. Measured on the car: taps reach 2700, a push like a chair leg 6300.
-constexpr int32_t kBump = 4500;
+// 8192 is 1 g. Measured on the car: crawling reaches 4500, hitting a box at that speed 5600.
+// Measure again before driving faster.
+constexpr int32_t kBump = 5000;
 
 int32_t size(int32_t value) { return value < 0 ? -value : value; }
 

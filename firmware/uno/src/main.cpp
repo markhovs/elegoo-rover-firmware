@@ -86,7 +86,10 @@ void runCommand(char *line, uint32_t now) {
 #ifdef ROVER_HANG_TEST
   // Only in the test build: hangs while driving, to prove that the watchdog stops the car.
   if (command.type == rover::CommandType::Drive && command.left == 99) {
-    motors::apply(safety.decide(readings, now));
+    while (millis() - now < 300) {  // until the wheels are up to speed
+      motors::apply(safety.decide(readings, now), millis());
+      wdt_reset();
+    }
     while (true) {
     }
   }
@@ -203,7 +206,7 @@ void loop() {
   readUsb(now);
   if (digitalRead(kPinModeButton) == LOW) safety.request(0, 0, now);
   const rover::Decision decision = safety.decide(readings, now);
-  motors::apply(decision);
+  motors::apply(decision, now);
   report(decision, now);
   wdt_reset();
 }
