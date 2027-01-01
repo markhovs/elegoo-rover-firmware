@@ -8,8 +8,7 @@ namespace motors {
 
 namespace {
 
-rover::Ramp leftRamp;
-rover::Ramp rightRamp;
+rover::Ramps ramps;
 
 void drive(uint8_t speedPin, uint8_t forwardPin, int16_t speed) {
   digitalWrite(forwardPin, speed >= 0 ? HIGH : LOW);
@@ -32,8 +31,9 @@ void begin() {
 void apply(const rover::Decision &decision, uint32_t now) {
   const bool moving = decision.left() != 0 || decision.right() != 0;
   if (!moving) digitalWrite(kPinMotorStandby, LOW);
-  drive(kPinLeftSpeed, kPinLeftForward, leftRamp.next(decision.left(), now));
-  drive(kPinRightSpeed, kPinRightForward, rightRamp.next(decision.right(), now));
+  ramps.update(decision.left(), decision.right(), now);
+  drive(kPinLeftSpeed, kPinLeftForward, ramps.left());
+  drive(kPinRightSpeed, kPinRightForward, ramps.right());
   if (moving) digitalWrite(kPinMotorStandby, HIGH);
 }
 

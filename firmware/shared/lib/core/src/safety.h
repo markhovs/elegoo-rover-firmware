@@ -26,6 +26,7 @@ enum class Reason : uint8_t {
   Lift,
   ReverseLimit,
   BatteryLow,
+  Button,
 };
 
 // What the motors may do. Only Safety can make one that moves, and the motor driver
@@ -52,6 +53,9 @@ class Safety {
   // A mode asks for a movement. It must keep asking, or the car stops.
   void request(int16_t left, int16_t right, uint32_t now);
 
+  // The stop button. Like a bump, it holds until the driver lets go of the controls.
+  void halt();
+
   Decision decide(const Readings &readings, uint32_t now);
 
  private:
@@ -62,7 +66,8 @@ class Safety {
   bool fresh_ = false;
   bool lost_ = false;
   bool reversing_ = false;
-  // Set by a bump, tilt, lift or long reverse. Stays until the driver lets go.
+  bool obstacleAhead_ = false;
+  // Set by a bump, tilt, lift, long reverse or the button. Stays until the driver lets go.
   Reason blocked_ = Reason::Idle;
 };
 

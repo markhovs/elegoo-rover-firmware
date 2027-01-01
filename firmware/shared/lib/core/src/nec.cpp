@@ -4,8 +4,9 @@ namespace rover {
 
 namespace {
 
-// Shorter than the command timeout, so a car that stopped needs a new press to drive again.
-constexpr uint32_t kForgetUs = 200000;
+// A held key repeats every 108 ms, so this survives one missed repeat. It must stay shorter
+// than the command timeout, so that a car that stopped needs a new press to drive again.
+constexpr uint32_t kForgetUs = 240000;
 
 bool between(uint32_t us, uint16_t low, uint16_t high) { return us >= low && us <= high; }
 
