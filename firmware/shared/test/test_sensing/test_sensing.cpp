@@ -120,6 +120,15 @@ static void test_taps_and_sliding_are_not_a_bump() {
   expectMotion(Motion::Steady, hold(watch, 178 + 1825, -243, 8052 + 797, 3));
 }
 
+// Peaks measured while crawling over the floor, and the softest hit against a box.
+static void test_driving_is_not_a_bump_but_hitting_a_box_is() {
+  MotionWatch watch;
+  hold(watch, 178, -243, 8052, 50);
+  expectMotion(Motion::Steady, hold(watch, 178 + 2703, -243 - 2100, 8052, 1));
+  hold(watch, 178, -243, 8052, 50);
+  expectMotion(Motion::Bump, hold(watch, 178 - 4675, -243 - 898, 8052, 1));
+}
+
 static void test_a_push_like_a_chair_leg_is_a_bump() {
   MotionWatch watch;
   hold(watch, 178, -243, 8052, 50);
@@ -213,6 +222,7 @@ int main() {
   RUN_TEST(test_far_echoes_that_come_and_go_are_not_a_fault);
   RUN_TEST(test_a_silent_sensor_is_a_fault);
   RUN_TEST(test_taps_and_sliding_are_not_a_bump);
+  RUN_TEST(test_driving_is_not_a_bump_but_hitting_a_box_is);
   RUN_TEST(test_a_push_like_a_chair_leg_is_a_bump);
   RUN_TEST(test_a_tilted_car_is_noticed);
   RUN_TEST(test_a_lift_is_seen_by_the_floor_sensors);
