@@ -41,6 +41,14 @@ static void test_a_repeat_after_a_long_gap_is_ignored() {
   TEST_ASSERT_FALSE(decoder.onInterval(kRepeat));
 }
 
+static void test_a_repeat_after_a_long_disturbance_is_ignored() {
+  NecDecoder decoder;
+  send(decoder, kUp);
+  // No single gap is long, but the remote wasn't understood for over 300 ms.
+  for (uint8_t i = 0; i < 4; ++i) TEST_ASSERT_FALSE(decoder.onInterval(80000));
+  TEST_ASSERT_FALSE(decoder.onInterval(kRepeat));
+}
+
 static void test_a_repeat_without_a_key_is_ignored() {
   NecDecoder decoder;
   TEST_ASSERT_FALSE(decoder.onInterval(kRepeat));
@@ -69,6 +77,7 @@ int main() {
   RUN_TEST(test_decodes_the_up_arrow);
   RUN_TEST(test_a_held_key_repeats);
   RUN_TEST(test_a_repeat_after_a_long_gap_is_ignored);
+  RUN_TEST(test_a_repeat_after_a_long_disturbance_is_ignored);
   RUN_TEST(test_a_repeat_without_a_key_is_ignored);
   RUN_TEST(test_a_damaged_frame_is_ignored);
   RUN_TEST(test_a_damaged_frame_does_not_repeat_the_old_key);

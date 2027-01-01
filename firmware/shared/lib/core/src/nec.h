@@ -13,6 +13,7 @@ class NecDecoder {
 
  private:
   uint32_t bits_ = 0;
+  uint32_t unheardUs_ = 0;  // time since the key was last heard
   uint8_t count_ = 0;
   uint8_t key_ = 0;
   bool receiving_ = false;
