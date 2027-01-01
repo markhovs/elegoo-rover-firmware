@@ -3,7 +3,7 @@
 Custom software for an ELEGOO Smart Robot Car V4.0. Read `docs/design/basics.md` (approved design) and `docs/hardware.md` (pins and gotchas) before changing anything.
 
 ## State
-Milestone 0 is done: tools, checks, a proof program on each board, and a trial restore of both backups. Next: plan milestone 1, the safe base. Update this section when a milestone is finished.
+Milestone 1, the safe base, is done: the car drives with the remote through the safety layer, on the floor at crawl speed. Not proven on the car: obstacle stopping and driving above crawl speed, which need the new distance sensor. Measure the bump limit again then. Next: plan milestone 2, the connection. Update this section when a milestone is finished.
 
 ## Commands
 - `uv run rover check`: everything that needs no hardware. Run it before each commit; GitHub runs the same.
@@ -15,6 +15,7 @@ Milestone 0 is done: tools, checks, a proof program on each board, and a trial r
 ## Safety rules
 - Ask Mark before running anything that can move the car. Wheels raised for first tests.
 - Modes only request movement; the safety layer on the Uno decides. Never bypass it.
+- Soft or slow contact isn't always noticed as a bump, and then the car keeps pushing. Someone must be ready to stop it.
 - No drop protection yet: only drive on the floor, away from stairs and tables.
 - Before flashing: battery off, factory backup present, and the right board on the right port.
 
